@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stlc.local/schemas/requirements.schema.json",
+  "title": "Requirements",
+  "description": "Structured functional/non-functional requirements extracted by requirement-reader from the context bundle. Every downstream test-design agent traces test cases back to a requirement id here.",
+  "type": "object",
+  "required": ["run_id", "requirements", "clarifications_needed"],
+  "additionalProperties": false,
+  "properties": {
+    "run_id": { "type": "string" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ticket_id": { "type": ["string", "null"] },
+        "ticket_url": { "type": ["string", "null"] }
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/requirement" }
+    },
+    "clarifications_needed": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Ambiguous or conflicting points flagged instead of being silently resolved"
+    }
+  },
+  "$defs": {
+    "requirement": {
+      "type": "object",
+      "required": ["id", "type", "priority", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^REQ-\\d{3,}$" },
+        "type": { "type": "string", "enum": ["functional", "non-functional"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "acceptance_criteria": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "nfr_target": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "metric": { "type": "string" },
+            "value": {}
+          }
+        }
+      }
+    }
+  }
+}

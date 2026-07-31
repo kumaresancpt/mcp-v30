@@ -1,0 +1,143 @@
+{
+  "run_id": "2026-07-31-1221-auth-flow",
+  "changed_files": [
+    "backend/Controllers/AuthController.cs",
+    "backend/Services/AuthService.cs",
+    "backend/Services/PasswordService.cs",
+    "backend/Services/SessionService.cs",
+    "backend/Services/AuditService.cs",
+    "backend/Constants/PasswordRules.cs",
+    "backend/Constants/ErrorMessages.cs",
+    "backend/Models/User.cs",
+    "backend/Models/Session.cs",
+    "backend/Models/OtpCode.cs",
+    "backend/Models/PasswordHistory.cs",
+    "backend/Models/LoginAttempt.cs",
+    "backend/Models/AuditLog.cs",
+    "backend/Models/Requests/LoginRequest.cs",
+    "backend/Models/Requests/ForgotPasswordRequest.cs",
+    "backend/Models/Requests/VerifyOtpRequest.cs",
+    "backend/Models/Requests/ResetPasswordRequest.cs",
+    "backend/Models/Responses/LoginResponse.cs",
+    "backend/Models/Responses/ErrorResponse.cs",
+    "backend/Models/Responses/SessionWarningResponse.cs"
+  ],
+  "impacted_modules": [
+    "Backend.Controllers (AuthController)",
+    "Backend.Services (AuthService, PasswordService, SessionService, AuditService)",
+    "Backend.Models (User, Session, OtpCode, PasswordHistory, LoginAttempt, AuditLog)",
+    "Backend.Models.Requests",
+    "Backend.Models.Responses",
+    "Backend.Constants (PasswordRules, ErrorMessages)",
+    "Backend.Data (AppDbContext)"
+  ],
+  "api_surface": [
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "file": "backend/Controllers/AuthController.cs:54-55"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "file": "backend/Controllers/AuthController.cs:168-169"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/session-warning",
+      "file": "backend/Controllers/AuthController.cs:195-196"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/forgot-password",
+      "file": "backend/Controllers/AuthController.cs:208-209"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/verify-otp",
+      "file": "backend/Controllers/AuthController.cs:252-253"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/reset-password",
+      "file": "backend/Controllers/AuthController.cs:294-295"
+    }
+  ],
+  "existing_test_coverage": [
+    {
+      "requirement_id": "REQ-001",
+      "covered_by": [],
+      "coverage": "none"
+    },
+    {
+      "requirement_id": "REQ-002",
+      "covered_by": [],
+      "coverage": "none"
+    },
+    {
+      "requirement_id": "REQ-003",
+      "covered_by": [],
+      "coverage": "none"
+    },
+    {
+      "requirement_id": "REQ-004",
+      "covered_by": [],
+      "coverage": "none"
+    },
+    {
+      "requirement_id": "REQ-005",
+      "covered_by": [],
+      "coverage": "none"
+    },
+    {
+      "requirement_id": "REQ-006",
+      "covered_by": [],
+      "coverage": "none"
+    },
+    {
+      "requirement_id": "REQ-007",
+      "covered_by": [],
+      "coverage": "none"
+    },
+    {
+      "requirement_id": "REQ-008",
+      "covered_by": [],
+      "coverage": "none"
+    },
+    {
+      "requirement_id": "REQ-009",
+      "covered_by": [],
+      "coverage": "none"
+    },
+    {
+      "requirement_id": "REQ-010",
+      "covered_by": [],
+      "coverage": "none"
+    },
+    {
+      "requirement_id": "REQ-011",
+      "covered_by": [],
+      "coverage": "none"
+    },
+    {
+      "requirement_id": "REQ-012",
+      "covered_by": [],
+      "coverage": "none"
+    }
+  ],
+  "essential_files": [
+    "backend/Controllers/AuthController.cs",
+    "backend/Services/AuthService.cs",
+    "backend/Services/PasswordService.cs",
+    "backend/Services/SessionService.cs",
+    "backend/Services/AuditService.cs",
+    "backend/Constants/PasswordRules.cs",
+    "backend/Constants/ErrorMessages.cs",
+    "backend/Models/User.cs",
+    "backend/Models/Session.cs",
+    "backend/Models/OtpCode.cs",
+    "backend/Models/PasswordHistory.cs",
+    "backend/Models/LoginAttempt.cs",
+    "backend/Models/AuditLog.cs"
+  ]
+}

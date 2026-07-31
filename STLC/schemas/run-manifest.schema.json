@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stlc.local/schemas/run-manifest.schema.json",
+  "title": "Run Manifest",
+  "description": "Authoritative state tracker for one pipeline run. Written/updated by the orchestrator (stlc-run command) after every phase. Agents locate prior-phase artifacts via this file rather than assuming folder numbering, since optional phases may be skipped.",
+  "type": "object",
+  "required": ["run_id", "created_at", "target_repo", "phases", "overall_status"],
+  "additionalProperties": false,
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "description": "Unique id, format YYYY-MM-DD-HHMM-<slug>",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}-\\d{4}-.+$"
+    },
+    "created_at": { "type": "string", "format": "date-time" },
+    "target_repo": { "type": "string", "description": "Absolute path to the codebase under test" },
+    "ticket_ref": { "type": ["string", "null"], "description": "Ticket id or free-text description supplied to the run" },
+    "requested_phases": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Phase names explicitly requested via --phases, or [\"all\"]"
+    },
+    "phases": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/phase" }
+    },
+    "overall_status": {
+      "type": "string",
+      "enum": ["running", "complete", "blocked-on-review", "blocked-manual-review", "failed"]
+    }
+  },
+  "$defs": {
+    "phase": {
+      "type": "object",
+      "required": ["name", "status", "attempts"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "description": "Agent name, e.g. functional-test-agent (design) or functional-test-agent (execute)" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "complete", "failed", "skipped"]
+        },
+        "artifact": { "type": ["string", "null"], "description": "Path relative to runs/<run-id>/ of this phase's primary output" },
+        "attempts": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "started_at": { "type": ["string", "null"], "format": "date-time" },
+        "completed_at": { "type": ["string", "null"], "format": "date-time" },
+        "routed_retries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["target_phase", "reason"],
+            "additionalProperties": false,
+            "properties": {
+              "target_phase": { "type": "string" },
+              "reason": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

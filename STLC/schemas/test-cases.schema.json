@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stlc.local/schemas/test-cases.schema.json",
+  "title": "Test Cases",
+  "description": "Shared shape for functional/api/ui test-design output. Test case ids are prefixed by suite: TC-FUNC-, TC-API-, TC-UI-.",
+  "type": "object",
+  "required": ["run_id", "suite", "test_cases"],
+  "additionalProperties": false,
+  "properties": {
+    "run_id": { "type": "string" },
+    "suite": { "type": "string", "enum": ["functional", "api", "ui"] },
+    "test_cases": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/test_case" }
+    }
+  },
+  "$defs": {
+    "test_case": {
+      "type": "object",
+      "required": ["id", "requirement_ids", "title", "priority", "steps", "expected_result"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^TC-(FUNC|API|UI)-\\d{3,}$" },
+        "requirement_ids": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^REQ-\\d{3,}$" },
+          "minItems": 1
+        },
+        "title": { "type": "string" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "steps": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "expected_result": { "type": "string" },
+        "test_data_ref": { "type": ["string", "null"], "description": "Dataset id from test-data.json, e.g. TD-005" },
+        "automation_status": { "type": "string", "enum": ["pending", "automated", "manual-only"] }
+      }
+    }
+  }
+}

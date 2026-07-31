@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stlc.local/schemas/defect-report.schema.json",
+  "title": "Defect Report",
+  "description": "Output of defect-analysis-agent. Triages every failure across all 06-execution/*-results.json files. The retry_route field drives the orchestrator's mechanical loop-back logic — see CLAUDE.md retry routing table.",
+  "type": "object",
+  "required": ["run_id", "defects", "summary"],
+  "additionalProperties": false,
+  "properties": {
+    "run_id": { "type": "string" },
+    "defects": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/defect" }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["genuine_defects", "flaky", "environment_issues", "test_design_bugs"],
+      "additionalProperties": false,
+      "properties": {
+        "genuine_defects": { "type": "integer", "minimum": 0 },
+        "flaky": { "type": "integer", "minimum": 0 },
+        "environment_issues": { "type": "integer", "minimum": 0 },
+        "test_design_bugs": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "defect": {
+      "type": "object",
+      "required": ["id", "source_test_case_id", "source_suite", "classification", "severity", "confidence", "reasoning", "retry_route"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^DEF-\\d{3,}$" },
+        "source_test_case_id": { "type": "string" },
+        "source_suite": {
+          "type": "string",
+          "enum": ["functional", "api", "ui", "performance", "accessibility", "security", "regression"]
+        },
+        "classification": {
+          "type": "string",
+          "enum": ["genuine_defect", "flaky", "environment_issue", "test_design_bug"]
+        },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "probable_root_cause": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "file": { "type": ["string", "null"] },
+            "line": { "type": ["integer", "null"] },
+            "commit": { "type": ["string", "null"] }
+          }
+        },
+        "reasoning": { "type": "string" },
+        "retry_route": {
+          "type": "string",
+          "enum": ["retry_execution", "regenerate_test_case", "fix_and_rerun_implementation", "block_pr", "no_action"]
+        }
+      }
+    }
+  }
+}

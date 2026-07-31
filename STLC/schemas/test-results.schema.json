@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stlc.local/schemas/test-results.schema.json",
+  "title": "Test Results",
+  "description": "Shared shape for execution output from any test-executing agent (functional/api/ui/performance/accessibility/security/regression).",
+  "type": "object",
+  "required": ["run_id", "suite", "executed_at", "results", "summary"],
+  "additionalProperties": false,
+  "properties": {
+    "run_id": { "type": "string" },
+    "suite": {
+      "type": "string",
+      "enum": ["functional", "api", "ui", "performance", "accessibility", "security", "regression"]
+    },
+    "executed_at": { "type": "string", "format": "date-time" },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["test_case_id", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "test_case_id": { "type": "string" },
+          "status": { "type": "string", "enum": ["passed", "failed", "blocked", "skipped"] },
+          "duration_ms": { "type": ["integer", "null"] },
+          "evidence": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "log_excerpt": { "type": ["string", "null"] },
+              "screenshot": { "type": ["string", "null"] }
+            }
+          },
+          "error_message": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["total", "passed", "failed", "blocked"],
+      "additionalProperties": false,
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "blocked": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

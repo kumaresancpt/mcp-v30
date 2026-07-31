@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stlc.local/schemas/test-data.schema.json",
+  "title": "Test Data",
+  "description": "Output of test-data-generator: synthetic/masked datasets keyed to the test cases that consume them. Never contains real production PII.",
+  "type": "object",
+  "required": ["run_id", "datasets"],
+  "additionalProperties": false,
+  "properties": {
+    "run_id": { "type": "string" },
+    "datasets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "supports_test_case_ids", "kind", "data", "is_masked"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^TD-\\d{3,}$" },
+          "supports_test_case_ids": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "kind": { "type": "string", "description": "e.g. user_fixture, payload, file_upload" },
+          "data": {},
+          "is_masked": { "type": "boolean" },
+          "file_ref": { "type": ["string", "null"], "description": "Path under 04-test-data/files/ for large fixtures" }
+        }
+      }
+    }
+  }
+}

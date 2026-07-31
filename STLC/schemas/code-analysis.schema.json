@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stlc.local/schemas/code-analysis.schema.json",
+  "title": "Code Analysis",
+  "description": "Output of code-reader: maps requirements to concrete code, surfaces API/UI inventory, and flags existing test coverage so downstream agents don't duplicate it.",
+  "type": "object",
+  "required": ["run_id", "changed_files", "impacted_modules", "essential_files"],
+  "additionalProperties": false,
+  "properties": {
+    "run_id": { "type": "string" },
+    "changed_files": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "impacted_modules": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "api_surface": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["method", "path", "file"],
+        "additionalProperties": false,
+        "properties": {
+          "method": { "type": "string" },
+          "path": { "type": "string" },
+          "file": { "type": "string", "description": "path:line reference" }
+        }
+      }
+    },
+    "ui_components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "file"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "file": { "type": "string" },
+          "flows": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "existing_test_coverage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["requirement_id", "covered_by", "coverage"],
+        "additionalProperties": false,
+        "properties": {
+          "requirement_id": { "type": "string", "pattern": "^REQ-\\d{3,}$" },
+          "covered_by": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "coverage": { "type": "string", "enum": ["none", "partial", "full"] }
+        }
+      }
+    },
+    "essential_files": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Files downstream test-design agents should read before designing test cases"
+    }
+  }
+}

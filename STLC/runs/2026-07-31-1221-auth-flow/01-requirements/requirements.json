@@ -1,0 +1,199 @@
+{
+  "run_id": "2026-07-31-1221-auth-flow",
+  "source": {
+    "ticket_id": null,
+    "ticket_url": null
+  },
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "type": "functional",
+      "priority": "critical",
+      "title": "Successful login with valid credentials",
+      "description": "POST /api/auth/login validates that username, password, and role are present, looks up the user by username, checks account lockout status, and authenticates via AuthService.AuthenticateAsync (BCrypt-verified password, work factor 12). On success the user's login attempts are reset, a session is created, a session cookie is set, and a role-based redirect URL is returned. Covers AC-BE-01/02/03/04/08.",
+      "acceptance_criteria": [
+        "Given a valid username, correct password, and a role, POST /api/auth/login returns HTTP 200 with a successful login response.",
+        "On successful login, the response includes a redirectUrl of /dashboard when the user's role is Admin.",
+        "On successful login, the response includes a redirectUrl of /visitor-entry when the user's role is Receptionist.",
+        "On successful login, the response includes a redirectUrl of /gate-entry when the user's role is SecurityGuard.",
+        "On successful login, the response includes a redirectUrl of /dashboard for any role not explicitly mapped (default case).",
+        "On successful login, the user's failed login attempt counter is reset to 0.",
+        "On successful login, a new session is created for the user via SessionService.",
+        "On successful login, an audit log entry with event LOGIN_SUCCESS is recorded.",
+        "If username, password, or role is missing from the request, the endpoint returns an error response without invoking authentication."
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "type": "functional",
+      "priority": "critical",
+      "title": "Login failure with invalid credentials",
+      "description": "When AuthService.AuthenticateAsync fails to verify the supplied password (or the username does not resolve to a user) and the account is not already locked out, the login attempt is recorded as failed and audit-logged.",
+      "acceptance_criteria": [
+        "Given a username that exists but an incorrect password, POST /api/auth/login returns a failure response (not HTTP 200) and does not set a session cookie.",
+        "Given a username that does not exist, POST /api/auth/login returns a failure response without revealing whether the username exists.",
+        "On a failed login attempt, the failed-attempt counter for that user is incremented.",
+        "On a failed login attempt, an audit log entry with event LOGIN_FAILED is recorded.",
+        "A failed login attempt does not create a session or set a session_token cookie."
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "type": "functional",
+      "priority": "high",
+      "title": "Account lockout after repeated failed login attempts",
+      "description": "AuthService.CheckAccountLockoutAsync enforces a lockout after MaxFailedAttempts (5) consecutive failed login attempts, locking the account for LockoutDurationMinutes (15 minutes). Attempts against a locked account are rejected with HTTP 403 and audit-logged as ACCOUNT_LOCKED.",
+      "acceptance_criteria": [
+        "After 5 consecutive failed login attempts for a user, the account becomes locked.",
+        "A login attempt against a locked account returns HTTP 403.",
+        "The HTTP 403 lockout response includes the number of minutes remaining until the lockout expires, rounded up to the nearest whole minute.",
+        "A login attempt against a locked account is audit-logged with event ACCOUNT_LOCKED.",
+        "The lockout automatically expires 15 minutes after it was triggered, after which a correctly-credentialed login succeeds again.",
+        "A successful login before the failure threshold is reached does not trigger a lockout and resets the failed-attempt counter."
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "type": "functional",
+      "priority": "high",
+      "title": "Logout invalidates the current session",
+      "description": "POST /api/auth/logout validates the session_token cookie, invalidates the corresponding session, audit-logs LOGOUT, and clears the session cookie.",
+      "acceptance_criteria": [
+        "Given a valid session_token cookie, POST /api/auth/logout returns a success response.",
+        "After logout, the session associated with the presented session_token is invalidated and can no longer be used to authenticate subsequent requests.",
+        "Logout clears the session_token cookie from the client.",
+        "A successful logout is audit-logged with event LOGOUT.",
+        "POST /api/auth/logout without a valid session_token cookie does not throw an unhandled error and does not invalidate an unrelated session."
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "type": "functional",
+      "priority": "medium",
+      "title": "Session-warning endpoint returns a static warning message",
+      "description": "GET /api/auth/session-warning returns a static informational message intended to be surfaced by the frontend around the 25-minute mark of a 30-minute session. No server-side timer or session-state check is performed by this endpoint itself.",
+      "acceptance_criteria": [
+        "GET /api/auth/session-warning returns HTTP 200 with a warning message in the response body.",
+        "The response content is identical regardless of how much time remains in the caller's session, since the endpoint performs no server-side session-age check.",
+        "Calling this endpoint does not extend, reset, or invalidate the caller's session."
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "type": "functional",
+      "priority": "high",
+      "title": "Forgot-password request generates and logs an OTP without user enumeration",
+      "description": "POST /api/auth/forgot-password looks up a user by email. If found, a 6-digit numeric OTP is generated via AuthService.GenerateOtpAsync (expires in 10 minutes, max 3 verification attempts) and written to the application log (email delivery is not implemented). If the email is not found, the endpoint still returns HTTP 200 with a generic message to avoid revealing account existence, and audit-logs OTP_SENT/FAILURE with a reason of user_not_found.",
+      "acceptance_criteria": [
+        "Given an email address that matches an existing user, POST /api/auth/forgot-password returns HTTP 200 and generates a 6-digit numeric OTP for that user.",
+        "The generated OTP has an expiration of 10 minutes from creation.",
+        "The generated OTP allows a maximum of 3 verification attempts before being invalidated.",
+        "Given an email address that does not match any existing user, POST /api/auth/forgot-password still returns HTTP 200 with a generic message identical in shape to the found-user case, so a caller cannot distinguish existing from non-existing accounts from the response alone.",
+        "When the email is not found, an audit log entry is recorded with event OTP_SENT (or FAILURE) and a details payload containing reason: user_not_found, which includes the attempted email address.",
+        "The OTP is never sent via email in the current implementation (email delivery is an unimplemented TODO); it is only written to the application logger.",
+        "When the email is found, an audit log entry is recorded for the OTP generation event."
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "type": "functional",
+      "priority": "high",
+      "title": "OTP verification enforces exact match, expiry, invalidation state, and attempt limit",
+      "description": "POST /api/auth/verify-otp looks up the latest OTP for the user, requires an exact code match, checks that the OTP has not expired, checks that it has not already been invalidated (InvalidAt), and checks the attempt count against MaxAttempts (3), invalidating the OTP if the limit is exceeded. On success it marks the OTP's VerifiedAt timestamp. Verification outcomes are audit-logged as OTP_VERIFIED or OTP_FAILED.",
+      "acceptance_criteria": [
+        "Given the correct, unexpired, non-invalidated OTP code for a user within the attempt limit, POST /api/auth/verify-otp succeeds and sets VerifiedAt on the OTP record.",
+        "Given an incorrect OTP code, verification fails and does not set VerifiedAt.",
+        "Given an OTP code submitted after its 10-minute expiration window, verification fails even if the code matches.",
+        "Given an OTP that has already been invalidated (InvalidAt set), verification fails even if the code matches and has not expired.",
+        "After 3 failed verification attempts for the same OTP, the OTP is invalidated (InvalidAt set) and further attempts against it fail even with the correct code.",
+        "A successful OTP verification is audit-logged with event OTP_VERIFIED.",
+        "A failed OTP verification (wrong code, expired, invalidated, or attempts-exceeded) is audit-logged with event OTP_FAILED."
+      ]
+    },
+    {
+      "id": "REQ-008",
+      "type": "functional",
+      "priority": "critical",
+      "title": "Reset-password validates inputs, re-verifies OTP, enforces complexity and history, and invalidates all sessions",
+      "description": "POST /api/auth/reset-password requires email, OTP, newPassword, and confirmPassword all present, and that newPassword equals confirmPassword. It independently re-verifies the OTP by calling VerifyOtpAsync again (a second, separate verification from the /verify-otp endpoint call). It validates password complexity via PasswordService.IsPasswordComplex and checks the new password against the last 5 passwords via PasswordService.IsPasswordHistoryAsync. On success, the old password hash is stored in PasswordHistory, the password is re-hashed and updated, all sessions for the user are invalidated, the requesting session cookie is cleared, and the outcome is audit-logged as PASSWORD_RESET SUCCESS/FAILURE.",
+      "acceptance_criteria": [
+        "If any of email, OTP, newPassword, or confirmPassword is missing from the request, POST /api/auth/reset-password returns a validation error and does not change the password.",
+        "If newPassword does not equal confirmPassword, the request is rejected and the password is not changed.",
+        "The endpoint re-verifies the supplied OTP independently of any prior call to /api/auth/verify-otp; an OTP that was already consumed/invalidated at reset time causes the reset to fail even if verify-otp previously succeeded for it.",
+        "A newPassword that fails PasswordService.IsPasswordComplex is rejected with a validation error and the password is not changed.",
+        "A newPassword matching any of the user's last 5 passwords (per PasswordHistory / IsPasswordHistoryAsync) is rejected and the password is not changed.",
+        "On a successful reset, the user's previous password hash is appended to PasswordHistory before the new hash is stored.",
+        "On a successful reset, the user's password is re-hashed (BCrypt) and updated on the user record.",
+        "On a successful reset, all existing sessions for the user are invalidated, including the session of the client making the reset request.",
+        "On a successful reset, the requesting client's session cookie is cleared from the response.",
+        "A successful reset is audit-logged with event PASSWORD_RESET and status SUCCESS.",
+        "A failed reset (bad OTP, complexity failure, history failure, or mismatch) is audit-logged with event PASSWORD_RESET and status FAILURE."
+      ]
+    },
+    {
+      "id": "REQ-009",
+      "type": "functional",
+      "priority": "high",
+      "title": "Password complexity rule discrepancy between PasswordRules.IsValidPassword and PasswordService.IsPasswordComplex",
+      "description": "The codebase contains two disagreeing password-complexity checks: Backend.Constants.PasswordRules.IsValidPassword (regex-based, min length 8, special-character set limited to @$!%*?&) and Backend.Services.PasswordService.IsPasswordComplex (broader special-character set: !@#$%^&*()_+=\\-\\[\\]{}|:;<>?,./ and a literal space). Only PasswordService.IsPasswordComplex is invoked by AuthController.ResetPassword; PasswordRules.IsValidPassword appears unreferenced by any inspected call site. This requirement documents the enforced behavior as observed in code so test design can target the actual, live rule rather than the dead one. See clarifications_needed for the unresolved question of which rule is the intended/correct one.",
+      "acceptance_criteria": [
+        "At POST /api/auth/reset-password, a newPassword is accepted or rejected strictly according to PasswordService.IsPasswordComplex's rules, not PasswordRules.IsValidPassword's rules.",
+        "A password such as Abcdef1^ (contains '^', which is outside PasswordRules.IsValidPassword's allowed special-character set @$!%*?& but inside PasswordService.IsPasswordComplex's allowed set) is accepted by /reset-password, demonstrating that IsValidPassword is not the enforced rule.",
+        "No currently-reachable endpoint in AuthController invokes PasswordRules.IsValidPassword; test design should not assert reset-password behavior against that method's regex.",
+        "Test design should include an explicit test asserting the two functions diverge on at least one input, so a future refactor that silently swaps the enforced check is caught by regression tests."
+      ]
+    },
+    {
+      "id": "REQ-010",
+      "type": "non-functional",
+      "priority": "critical",
+      "title": "Session cookie security attributes and duration",
+      "description": "The session_token cookie set on successful login must be HttpOnly, Secure, and SameSite=Strict, with a default duration of 30 minutes, extended to 7 days when RememberMe is set on the login request.",
+      "acceptance_criteria": [
+        "The session_token cookie set on successful login has the HttpOnly attribute set.",
+        "The session_token cookie set on successful login has the Secure attribute set.",
+        "The session_token cookie set on successful login has SameSite=Strict.",
+        "When RememberMe is not set (or false) on login, the session_token cookie/session expires 30 minutes after issuance (DefaultSessionDurationMinutes).",
+        "When RememberMe is set to true on login, the session_token cookie/session expires 7 days after issuance (RememberMeSessionDurationDays).",
+        "On logout or password reset, the session_token cookie is cleared (expired) in the response regardless of its original duration."
+      ],
+      "nfr_target": {
+        "metric": "default_session_duration_minutes",
+        "value": 30
+      }
+    },
+    {
+      "id": "REQ-011",
+      "type": "non-functional",
+      "priority": "medium",
+      "title": "Audit logging coverage for authentication and password-reset events",
+      "description": "Each significant auth event (LOGIN_SUCCESS, LOGIN_FAILED, ACCOUNT_LOCKED, LOGOUT, OTP_SENT/FAILURE, OTP_VERIFIED, OTP_FAILED, PASSWORD_RESET SUCCESS/FAILURE) is written to the AuditLog table via AuditService.LogEventAsync, with an optional Details JSON payload populated for select events (e.g., user_not_found reason, invalid-OTP-on-reset reason).",
+      "acceptance_criteria": [
+        "Every login attempt (success, failure, or lockout-rejected) produces exactly one corresponding audit log entry with the correct event name.",
+        "Every logout produces exactly one LOGOUT audit log entry.",
+        "Every forgot-password request produces an audit log entry, including the user-not-found case, which includes a details payload with reason: user_not_found and the attempted email address.",
+        "Every OTP verification attempt (success or failure) produces exactly one audit log entry with the correct event name (OTP_VERIFIED or OTP_FAILED).",
+        "Every password reset attempt (success or failure) produces exactly one PASSWORD_RESET audit log entry with the correct status (SUCCESS or FAILURE)."
+      ]
+    },
+    {
+      "id": "REQ-012",
+      "type": "non-functional",
+      "priority": "low",
+      "title": "OTP generated using non-cryptographic RNG",
+      "description": "The 6-digit numeric OTP is generated using System.Random, which is not a cryptographically secure random number generator. Flagged for a security-minded test pass even though it is out of the ticket's explicit functional scope.",
+      "acceptance_criteria": [
+        "Generated OTP codes are always exactly 6 numeric digits.",
+        "A security test should document/flag that OTP generation uses System.Random rather than a CSPRNG (e.g., RandomNumberGenerator), as a candidate finding for a security review — not asserted as a functional pass/fail criterion in this pipeline run."
+      ]
+    }
+  ],
+  "clarifications_needed": [
+    "Password-complexity rule conflict: Backend.Constants.PasswordRules.IsValidPassword (min length 8, special chars limited to @$!%*?&) and Backend.Services.PasswordService.IsPasswordComplex (broader special-char set including !@#$%^&*()_+=-[]{}|:;<>?,./ and a literal space) disagree, and only IsPasswordComplex is enforced at POST /api/auth/reset-password. It is unclear whether PasswordRules.IsValidPassword is dead code, a a stale/superseded rule, or intended for an as-yet-unimplemented endpoint (e.g., /register or authenticated /change-password, neither of which exists in AuthController). Test design needs a human/product decision on which rule set defines 'correct' password validation before writing prescriptive (as opposed to characterization) test cases for password complexity.",
+    "GetIpAddress()/GetUserAgent() in AuthController rely on HttpContext.Items[\"IpAddress\"]/[\"UserAgent\"] being populated by upstream middleware that was not located in the files scanned for this bundle. It is unknown what value (e.g., \"Unknown\") is recorded in audit logs when this middleware is absent or misconfigured, which affects whether audit-log IP/user-agent fields can be asserted on in tests.",
+    "No test framework (xUnit/NUnit/MSTest) or *.Tests.csproj was found for the backend in the files scanned; it is unconfirmed whether existing automated test coverage exists elsewhere in the solution that this pipeline should build on or avoid duplicating.",
+    "Session duration and OTP policy constants (30 min session, 7 day remember-me, 10 min OTP expiry, 3 max OTP attempts, 5 max failed logins, 15 min lockout) are duplicated across AuthService, SessionService, and PasswordRules rather than defined in one place. They are currently consistent, but it should be clarified whether test design should assert against these literal values directly or whether a future consolidation is planned that would change them.",
+    "The session-warning endpoint (GET /api/auth/session-warning) contains no server-side timer/session-age logic and always returns the same static message; it is unclear whether this is the intended final behavior or a stub awaiting server-side session-age checking, which affects whether 'fires at 25 minutes' should be tested as a client-side-only concern or as a backend requirement.",
+    "The .github/agents/*.md and .github/stacks/backend/dotnet-aspnet.md files in the target repo were not read in detail and may contain authoritative conventions (including possibly documenting the intended password policy or middleware behavior) that could resolve some of the above ambiguities; recommend a follow-up read before finalizing test design."
+  ]
+}

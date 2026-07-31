@@ -1,0 +1,787 @@
+{
+  "run_id": "2026-07-31-1221-auth-flow",
+  "suite": "functional",
+  "test_cases": [
+    {
+      "id": "TC-FUNC-001",
+      "requirement_ids": ["REQ-001"],
+      "title": "Successful login with valid credentials returns 200 and Admin redirect",
+      "priority": "critical",
+      "steps": [
+        "Ensure a user exists with username 'admin.user', a known password (e.g. 'ValidPass1!'), role 'Admin', and 0 failed login attempts / not locked out.",
+        "Send POST /api/auth/login with JSON body {\"username\":\"admin.user\",\"password\":\"ValidPass1!\",\"role\":\"Admin\"}.",
+        "Inspect the HTTP status code of the response.",
+        "Inspect the JSON response body for a success indicator and a redirectUrl field.",
+        "Query the user's record to confirm FailedLoginAttempts is 0."
+      ],
+      "expected_result": "Response is HTTP 200 with a successful login payload; redirectUrl equals '/dashboard'; the user's failed login attempt counter is 0.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-002",
+      "requirement_ids": ["REQ-001"],
+      "title": "Successful login redirects Receptionist role to /visitor-entry",
+      "priority": "high",
+      "steps": [
+        "Ensure a user exists with role 'Receptionist' and a known valid password, not locked out.",
+        "Send POST /api/auth/login with the correct username, password, and role 'Receptionist'.",
+        "Inspect the HTTP status code and response body redirectUrl field."
+      ],
+      "expected_result": "Response is HTTP 200 and redirectUrl equals '/visitor-entry'.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-003",
+      "requirement_ids": ["REQ-001"],
+      "title": "Successful login redirects SecurityGuard role to /gate-entry",
+      "priority": "high",
+      "steps": [
+        "Ensure a user exists with role 'SecurityGuard' and a known valid password, not locked out.",
+        "Send POST /api/auth/login with the correct username, password, and role 'SecurityGuard'.",
+        "Inspect the HTTP status code and response body redirectUrl field."
+      ],
+      "expected_result": "Response is HTTP 200 and redirectUrl equals '/gate-entry'.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-004",
+      "requirement_ids": ["REQ-001"],
+      "title": "Successful login for an unmapped role falls back to default /dashboard redirect",
+      "priority": "medium",
+      "steps": [
+        "Ensure a user exists with a role value not explicitly mapped in the redirect switch (e.g. 'Auditor') and a known valid password, not locked out.",
+        "Send POST /api/auth/login with the correct username, password, and role 'Auditor'.",
+        "Inspect the HTTP status code and response body redirectUrl field."
+      ],
+      "expected_result": "Response is HTTP 200 and redirectUrl equals '/dashboard' (default case).",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-005",
+      "requirement_ids": ["REQ-001"],
+      "title": "Login request missing a required field is rejected before authentication",
+      "priority": "high",
+      "steps": [
+        "Send POST /api/auth/login with JSON body {\"password\":\"ValidPass1!\",\"role\":\"Admin\"} (username omitted).",
+        "Inspect the HTTP status code and response body.",
+        "Repeat with username and role present but password omitted.",
+        "Repeat with username and password present but role omitted.",
+        "For each case, confirm no session was created and no session_token cookie was set in the response."
+      ],
+      "expected_result": "Each request returns an error response (not HTTP 200) without invoking AuthService.AuthenticateAsync; no session cookie is set in any case.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-006",
+      "requirement_ids": ["REQ-001", "REQ-011"],
+      "title": "Successful login records a LOGIN_SUCCESS audit log entry",
+      "priority": "high",
+      "steps": [
+        "Ensure a user exists with a known valid password and role, not locked out.",
+        "Note the current max AuditLog id/timestamp for this user as a baseline.",
+        "Send POST /api/auth/login with correct username, password, and role.",
+        "Query the AuditLog table for entries for this user created after the baseline."
+      ],
+      "expected_result": "Exactly one new AuditLog row exists for the user with event LOGIN_SUCCESS.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-007",
+      "requirement_ids": ["REQ-002"],
+      "title": "Login with correct username but incorrect password fails without setting a session cookie",
+      "priority": "critical",
+      "steps": [
+        "Ensure a user exists with a known valid password and role, not locked out, with FailedLoginAttempts = 0.",
+        "Send POST /api/auth/login with the correct username, an incorrect password (e.g. append 'X' to the real password), and the correct role.",
+        "Inspect the HTTP status code of the response (expect not 200).",
+        "Inspect the response headers for a Set-Cookie header naming session_token.",
+        "Query the user's session records to confirm no new session was created."
+      ],
+      "expected_result": "Response is a failure response (not HTTP 200); no Set-Cookie: session_token header is present; no new session row is created for the user.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-008",
+      "requirement_ids": ["REQ-002"],
+      "title": "Login with a non-existent username fails without revealing account existence",
+      "priority": "high",
+      "steps": [
+        "Send POST /api/auth/login with username 'definitely.not.a.real.user', any password, and any role.",
+        "Capture the HTTP status code and response body.",
+        "Separately, send POST /api/auth/login with a known existing username and a wrong password, and capture its HTTP status code and response body.",
+        "Compare the two responses' status codes and body shape/wording."
+      ],
+      "expected_result": "The non-existent-username request returns a failure response (not HTTP 200) whose status code and body shape are indistinguishable from the wrong-password-for-existing-user case, so account existence is not revealed.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-009",
+      "requirement_ids": ["REQ-002"],
+      "title": "Failed login attempt increments the user's failed-attempt counter",
+      "priority": "high",
+      "steps": [
+        "Ensure a user exists with a known valid password and role, not locked out, with FailedLoginAttempts = 0.",
+        "Send POST /api/auth/login with the correct username, an incorrect password, and the correct role.",
+        "Query the user's record and read FailedLoginAttempts.",
+        "Repeat the failed login once more and re-query FailedLoginAttempts."
+      ],
+      "expected_result": "FailedLoginAttempts is 1 after the first failed attempt and 2 after the second failed attempt.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-010",
+      "requirement_ids": ["REQ-002", "REQ-011"],
+      "title": "Failed login attempt records a LOGIN_FAILED audit log entry",
+      "priority": "medium",
+      "steps": [
+        "Ensure a user exists with a known valid password and role, not locked out.",
+        "Note the current max AuditLog id/timestamp for this user as a baseline.",
+        "Send POST /api/auth/login with the correct username, an incorrect password, and the correct role.",
+        "Query the AuditLog table for entries for this user created after the baseline."
+      ],
+      "expected_result": "Exactly one new AuditLog row exists for the user with event LOGIN_FAILED.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-011",
+      "requirement_ids": ["REQ-003"],
+      "title": "Account locks out after 5 consecutive failed login attempts and rejects further logins with 403",
+      "priority": "high",
+      "steps": [
+        "Ensure a user exists with a known valid password and role, FailedLoginAttempts = 0, and not currently locked out.",
+        "Send POST /api/auth/login with the correct username, an incorrect password, and the correct role, 5 times in a row.",
+        "After the 5th failed attempt, send a 6th POST /api/auth/login using the CORRECT password.",
+        "Inspect the HTTP status code of the 6th request's response."
+      ],
+      "expected_result": "The 6th request (even with the correct password) returns HTTP 403 because the account is now locked, confirming lockout is enforced after 5 consecutive failures.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-012",
+      "requirement_ids": ["REQ-003"],
+      "title": "Lockout response includes minutes remaining, rounded up to the nearest whole minute",
+      "priority": "medium",
+      "steps": [
+        "Drive a user's account into a locked-out state via 5 consecutive failed login attempts.",
+        "Immediately send another POST /api/auth/login for that user (correct or incorrect password, role included).",
+        "Inspect the HTTP 403 response body for a minutes-remaining (or equivalent) field.",
+        "Confirm the value is a whole number no greater than 15 and no less than 14 (since LockoutDurationMinutes is 15 and rounding is up)."
+      ],
+      "expected_result": "The 403 response body includes a whole-number minutes-remaining value consistent with a 15-minute lockout window, rounded up (e.g. 15 immediately after lockout, never a fractional value).",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-013",
+      "requirement_ids": ["REQ-003", "REQ-011"],
+      "title": "Login attempt against a locked account is audit-logged as ACCOUNT_LOCKED",
+      "priority": "medium",
+      "steps": [
+        "Drive a user's account into a locked-out state via 5 consecutive failed login attempts.",
+        "Note the current max AuditLog id/timestamp for this user as a baseline.",
+        "Send another POST /api/auth/login for the locked user.",
+        "Query the AuditLog table for entries for this user created after the baseline."
+      ],
+      "expected_result": "A new AuditLog row exists for the user with event ACCOUNT_LOCKED, and the response status is HTTP 403.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-014",
+      "requirement_ids": ["REQ-003"],
+      "title": "Lockout automatically expires 15 minutes after being triggered",
+      "priority": "medium",
+      "steps": [
+        "Drive a user's account into a locked-out state via 5 consecutive failed login attempts, recording the lockout timestamp.",
+        "Confirm an immediate login attempt with the correct password returns HTTP 403.",
+        "Advance/wait past the 15-minute lockout window (in a test environment, this may be done by directly updating the user's LockoutEnd/LockedUntil timestamp in the database to a time in the past rather than sleeping 15 real minutes).",
+        "Send POST /api/auth/login again with the correct username, correct password, and correct role."
+      ],
+      "expected_result": "After the lockout window has elapsed, a login with correct credentials succeeds (HTTP 200) rather than returning 403.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-015",
+      "requirement_ids": ["REQ-003"],
+      "title": "Successful login before reaching the failure threshold resets the failed-attempt counter and does not lock the account",
+      "priority": "medium",
+      "steps": [
+        "Ensure a user exists with a known valid password and role, FailedLoginAttempts = 0.",
+        "Send POST /api/auth/login with the correct username, an incorrect password, and correct role, 3 times (below the threshold of 5).",
+        "Query the user's record and confirm FailedLoginAttempts = 3 and the account is not locked.",
+        "Send POST /api/auth/login with the correct username, CORRECT password, and correct role.",
+        "Query the user's record again."
+      ],
+      "expected_result": "The 4th (correct-password) login returns HTTP 200, and FailedLoginAttempts is reset to 0; the account was never locked.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-016",
+      "requirement_ids": ["REQ-004"],
+      "title": "Logout with a valid session_token cookie returns success and invalidates the session",
+      "priority": "high",
+      "steps": [
+        "Log in successfully to obtain a valid session_token cookie for a test user.",
+        "Send POST /api/auth/logout including the session_token cookie obtained from login.",
+        "Inspect the HTTP status code and response body of the logout call.",
+        "Attempt to use the same (now old) session_token cookie to call an authenticated endpoint, or query the Session table directly for that token's status/expiry."
+      ],
+      "expected_result": "Logout returns a success response; the session record corresponding to the presented session_token is marked invalid/expired and can no longer authenticate subsequent requests.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-017",
+      "requirement_ids": ["REQ-004"],
+      "title": "Logout clears the session_token cookie from the client",
+      "priority": "medium",
+      "steps": [
+        "Log in successfully to obtain a valid session_token cookie.",
+        "Send POST /api/auth/logout including that session_token cookie.",
+        "Inspect the Set-Cookie header of the logout response for the session_token cookie's expiry/Max-Age attributes."
+      ],
+      "expected_result": "The response includes a Set-Cookie: session_token header that clears the cookie (e.g. expired/past date or Max-Age=0), instructing the client to remove it.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-018",
+      "requirement_ids": ["REQ-004", "REQ-011"],
+      "title": "Successful logout is audit-logged with event LOGOUT",
+      "priority": "medium",
+      "steps": [
+        "Log in successfully to obtain a valid session_token cookie for a test user.",
+        "Note the current max AuditLog id/timestamp for this user as a baseline.",
+        "Send POST /api/auth/logout with that session_token cookie.",
+        "Query the AuditLog table for entries for this user created after the baseline."
+      ],
+      "expected_result": "Exactly one new AuditLog row exists for the user with event LOGOUT.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-019",
+      "requirement_ids": ["REQ-004"],
+      "title": "Logout without a valid session_token cookie does not throw and does not affect unrelated sessions",
+      "priority": "medium",
+      "steps": [
+        "Log in as a different, unrelated test user to establish an active session and note its session_token.",
+        "Send POST /api/auth/logout with no session_token cookie at all (omit the cookie header entirely).",
+        "Inspect the HTTP status code of the response and confirm no HTTP 500/unhandled exception occurred.",
+        "Repeat, sending POST /api/auth/logout with a session_token cookie containing a random/invalid value not tied to any real session.",
+        "Verify the unrelated user's session (from step 1) remains valid/active by using it against an authenticated endpoint."
+      ],
+      "expected_result": "Both requests complete gracefully (no unhandled server error / HTTP 500) and the unrelated user's active session remains valid and unaffected.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-020",
+      "requirement_ids": ["REQ-005"],
+      "title": "Session-warning endpoint returns HTTP 200 with a warning message",
+      "priority": "low",
+      "steps": [
+        "Send GET /api/auth/session-warning (with or without an active session context).",
+        "Inspect the HTTP status code.",
+        "Inspect the response body for a warning message field."
+      ],
+      "expected_result": "Response is HTTP 200 and the body contains a non-empty warning message field.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-021",
+      "requirement_ids": ["REQ-005"],
+      "title": "Session-warning response content is identical regardless of session age",
+      "priority": "low",
+      "steps": [
+        "Log in to establish a fresh session (0 minutes elapsed) and immediately send GET /api/auth/session-warning; capture the response body.",
+        "Using a session that is old (e.g. simulate by directly setting the session's CreatedAt far in the past in the database, close to but before expiry) send GET /api/auth/session-warning again; capture the response body.",
+        "Compare the two response bodies."
+      ],
+      "expected_result": "The response body content is byte-for-byte identical in both calls, confirming the endpoint performs no server-side session-age check.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-022",
+      "requirement_ids": ["REQ-005"],
+      "title": "Calling session-warning does not extend, reset, or invalidate the caller's session",
+      "priority": "low",
+      "steps": [
+        "Log in to obtain a session_token and record the session's expiry/ExpiresAt timestamp from the database.",
+        "Send GET /api/auth/session-warning using that session_token.",
+        "Re-query the session record's expiry/ExpiresAt timestamp and status.",
+        "Confirm the session_token cookie is still usable by calling an authenticated endpoint afterward."
+      ],
+      "expected_result": "The session's expiry timestamp is unchanged after calling session-warning, the session is not invalidated, and it remains usable for subsequent authenticated calls.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-023",
+      "requirement_ids": ["REQ-006"],
+      "title": "Forgot-password with a known email generates a 6-digit OTP with 10-minute expiry and max 3 attempts",
+      "priority": "high",
+      "steps": [
+        "Ensure a user exists with a known, unique email address.",
+        "Send POST /api/auth/forgot-password with JSON body {\"email\":\"<that user's email>\"}.",
+        "Inspect the HTTP status code of the response.",
+        "Query the OtpCode table for the newly created OTP record tied to that user.",
+        "Inspect the OTP record's Code (length/format), ExpiresAt (relative to CreatedAt), and MaxAttempts fields."
+      ],
+      "expected_result": "Response is HTTP 200; a new OtpCode record is created with a 6-digit numeric Code, ExpiresAt exactly 10 minutes after CreatedAt, and MaxAttempts = 3.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-024",
+      "requirement_ids": ["REQ-006"],
+      "title": "Forgot-password with an unknown email still returns HTTP 200 with a generic message identical in shape to the known-email case",
+      "priority": "high",
+      "steps": [
+        "Send POST /api/auth/forgot-password with a known, existing user's email; capture the HTTP status code and full response body shape.",
+        "Send POST /api/auth/forgot-password with an email address that does not match any user (e.g. 'no-such-user@example.invalid'); capture the HTTP status code and full response body shape.",
+        "Compare status codes and body field names/structure (not necessarily identical text, but same shape) between the two calls."
+      ],
+      "expected_result": "Both requests return HTTP 200 with response bodies of identical shape/structure, so a caller cannot distinguish an existing account from a non-existing one from the response alone.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-025",
+      "requirement_ids": ["REQ-006", "REQ-011"],
+      "title": "Forgot-password for an unknown email is audit-logged with reason user_not_found including the attempted email",
+      "priority": "medium",
+      "steps": [
+        "Note the current max AuditLog id/timestamp as a baseline.",
+        "Send POST /api/auth/forgot-password with email 'no-such-user@example.invalid'.",
+        "Query the AuditLog table for entries created after the baseline.",
+        "Inspect the matched entry's event name and Details JSON payload."
+      ],
+      "expected_result": "A new AuditLog row is created with event OTP_SENT (or FAILURE) and a Details payload containing reason: user_not_found and the attempted email address 'no-such-user@example.invalid'.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-026",
+      "requirement_ids": ["REQ-006", "REQ-011"],
+      "title": "Forgot-password for a known email produces an audit log entry for OTP generation",
+      "priority": "medium",
+      "steps": [
+        "Ensure a user exists with a known email address.",
+        "Note the current max AuditLog id/timestamp for this user as a baseline.",
+        "Send POST /api/auth/forgot-password with that user's email.",
+        "Query the AuditLog table for entries for this user created after the baseline."
+      ],
+      "expected_result": "A new AuditLog row is created for the user corresponding to the OTP generation event.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-027",
+      "requirement_ids": ["REQ-006"],
+      "title": "Generated OTP is written to the application log and not sent via email",
+      "priority": "medium",
+      "steps": [
+        "Attach to or tail the application logger output (e.g. capture stdout/log file for the running backend).",
+        "Send POST /api/auth/forgot-password with a known user's email.",
+        "Inspect captured log output for the generated 6-digit OTP code.",
+        "Inspect any email-sending integration point (mock/stub if present) to confirm no outbound email send call was made."
+      ],
+      "expected_result": "The 6-digit OTP appears in the application log output; no email-delivery call is invoked (consistent with the documented unimplemented TODO).",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-028",
+      "requirement_ids": ["REQ-007"],
+      "title": "Verify-otp succeeds with the correct, unexpired, non-invalidated OTP within attempt limit and sets VerifiedAt",
+      "priority": "high",
+      "steps": [
+        "Trigger POST /api/auth/forgot-password for a known user's email to generate an OTP, then read the OTP code from the application log or directly from the OtpCode table.",
+        "Send POST /api/auth/verify-otp with JSON body {\"email\":\"<user email>\",\"otp\":\"<the generated code>\"}.",
+        "Inspect the HTTP status code and response body.",
+        "Query the OtpCode record and inspect its VerifiedAt field."
+      ],
+      "expected_result": "Verification succeeds (HTTP 200 / success response) and the OtpCode record's VerifiedAt timestamp is set (non-null).",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-029",
+      "requirement_ids": ["REQ-007"],
+      "title": "Verify-otp fails with an incorrect OTP code and does not set VerifiedAt",
+      "priority": "high",
+      "steps": [
+        "Trigger POST /api/auth/forgot-password for a known user's email to generate an OTP.",
+        "Send POST /api/auth/verify-otp with the correct email but an incorrect 6-digit code (e.g. the real code with one digit changed).",
+        "Inspect the HTTP status code/response body.",
+        "Query the OtpCode record and confirm VerifiedAt is still null."
+      ],
+      "expected_result": "Verification fails (non-success response) and VerifiedAt remains unset (null) on the OTP record.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-030",
+      "requirement_ids": ["REQ-007"],
+      "title": "Verify-otp fails once the OTP has expired (past its 10-minute window) even with a matching code",
+      "priority": "high",
+      "steps": [
+        "Trigger POST /api/auth/forgot-password for a known user's email to generate an OTP and read the code.",
+        "Directly update the OtpCode record's ExpiresAt in the database to a timestamp in the past (simulating the 10-minute window having elapsed).",
+        "Send POST /api/auth/verify-otp with the correct email and the correct (now-expired) code.",
+        "Inspect the HTTP status code/response body."
+      ],
+      "expected_result": "Verification fails despite the code matching, because the OTP is expired.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-031",
+      "requirement_ids": ["REQ-007"],
+      "title": "Verify-otp fails for an already-invalidated OTP even with a matching, unexpired code",
+      "priority": "high",
+      "steps": [
+        "Trigger POST /api/auth/forgot-password for a known user's email to generate an OTP and read the code.",
+        "Directly set the OtpCode record's InvalidAt field to the current timestamp in the database (simulating prior invalidation).",
+        "Send POST /api/auth/verify-otp with the correct email and the correct code.",
+        "Inspect the HTTP status code/response body."
+      ],
+      "expected_result": "Verification fails because the OTP has already been invalidated (InvalidAt set), even though the code matches and has not expired.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-032",
+      "requirement_ids": ["REQ-007"],
+      "title": "OTP is invalidated after 3 failed verification attempts, and the correct code no longer works afterward",
+      "priority": "high",
+      "steps": [
+        "Trigger POST /api/auth/forgot-password for a known user's email to generate an OTP and read the correct code.",
+        "Send POST /api/auth/verify-otp with an incorrect code 3 times in a row for that user/email.",
+        "Query the OtpCode record and confirm InvalidAt is now set.",
+        "Send POST /api/auth/verify-otp a 4th time using the CORRECT code.",
+        "Inspect the HTTP status code/response body of the 4th call."
+      ],
+      "expected_result": "After 3 failed attempts, InvalidAt is set on the OTP record; the 4th attempt, even with the correct code, still fails because the OTP is invalidated.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-033",
+      "requirement_ids": ["REQ-007", "REQ-011"],
+      "title": "Successful OTP verification is audit-logged with event OTP_VERIFIED",
+      "priority": "medium",
+      "steps": [
+        "Trigger POST /api/auth/forgot-password for a known user's email to generate an OTP and read the code.",
+        "Note the current max AuditLog id/timestamp for this user as a baseline.",
+        "Send POST /api/auth/verify-otp with the correct email and correct code.",
+        "Query the AuditLog table for entries for this user created after the baseline."
+      ],
+      "expected_result": "A new AuditLog row exists for the user with event OTP_VERIFIED.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-034",
+      "requirement_ids": ["REQ-007", "REQ-011"],
+      "title": "Failed OTP verification is audit-logged with event OTP_FAILED",
+      "priority": "medium",
+      "steps": [
+        "Trigger POST /api/auth/forgot-password for a known user's email to generate an OTP.",
+        "Note the current max AuditLog id/timestamp for this user as a baseline.",
+        "Send POST /api/auth/verify-otp with the correct email but an incorrect code.",
+        "Query the AuditLog table for entries for this user created after the baseline."
+      ],
+      "expected_result": "A new AuditLog row exists for the user with event OTP_FAILED.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-035",
+      "requirement_ids": ["REQ-008"],
+      "title": "Reset-password rejects the request when any required field is missing",
+      "priority": "critical",
+      "steps": [
+        "Complete a forgot-password + verify-otp flow for a known user to obtain a verified OTP code.",
+        "Send POST /api/auth/reset-password omitting 'email' from the JSON body (include otp, newPassword, confirmPassword).",
+        "Inspect the HTTP status code/response body; confirm it is a validation error.",
+        "Repeat separately omitting 'otp', then omitting 'newPassword', then omitting 'confirmPassword', checking each returns a validation error.",
+        "After all four calls, query the user's password hash and confirm it is unchanged from before the test."
+      ],
+      "expected_result": "Each of the four requests (missing email, otp, newPassword, or confirmPassword) returns a validation error and the user's password hash remains unchanged.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-036",
+      "requirement_ids": ["REQ-008"],
+      "title": "Reset-password rejects the request when newPassword and confirmPassword do not match",
+      "priority": "high",
+      "steps": [
+        "Complete a forgot-password + verify-otp flow for a known user to obtain a valid OTP code.",
+        "Record the user's current password hash.",
+        "Send POST /api/auth/reset-password with newPassword='Abcdef1^' and confirmPassword='Abcdef1^^' (mismatched).",
+        "Inspect the HTTP status code/response body.",
+        "Re-query the user's password hash."
+      ],
+      "expected_result": "The request is rejected (validation error) and the user's password hash is unchanged.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-037",
+      "requirement_ids": ["REQ-008"],
+      "title": "Reset-password independently re-verifies the OTP; an OTP already invalidated at reset time fails even if verify-otp previously succeeded",
+      "priority": "critical",
+      "steps": [
+        "Trigger POST /api/auth/forgot-password for a known user's email and read the generated OTP code.",
+        "Send POST /api/auth/verify-otp with the correct code and confirm it succeeds (VerifiedAt set).",
+        "Directly set the same OtpCode record's InvalidAt field to the current timestamp in the database (simulating consumption/expiry between verify-otp and reset-password).",
+        "Send POST /api/auth/reset-password with the same email, the same OTP code, and a valid new password/confirmPassword pair.",
+        "Inspect the HTTP status code/response body and re-query the user's password hash."
+      ],
+      "expected_result": "Reset-password fails (the OTP re-verification inside ResetPassword rejects the now-invalidated OTP) even though /verify-otp previously succeeded for it; the user's password hash is unchanged.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-038",
+      "requirement_ids": ["REQ-008", "REQ-009"],
+      "title": "Reset-password rejects a newPassword that fails PasswordService.IsPasswordComplex",
+      "priority": "high",
+      "steps": [
+        "Complete a forgot-password flow for a known user's email and read the generated OTP code.",
+        "Send POST /api/auth/reset-password with that email/OTP and newPassword='alllowercase1' (no uppercase, no special character — fails IsPasswordComplex) and matching confirmPassword.",
+        "Inspect the HTTP status code/response body.",
+        "Re-query the user's password hash to confirm it is unchanged."
+      ],
+      "expected_result": "The request is rejected with a validation error because the password fails PasswordService.IsPasswordComplex, and the password is not changed.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-039",
+      "requirement_ids": ["REQ-008"],
+      "title": "Reset-password rejects a newPassword matching one of the user's last 5 passwords",
+      "priority": "high",
+      "steps": [
+        "Set up a test user and perform 5 successive successful password resets with 5 distinct, complexity-passing passwords (P1 through P5), so PasswordHistory contains the earlier hashes and the current password is P5.",
+        "Trigger a new forgot-password + OTP generation cycle for the user.",
+        "Send POST /api/auth/reset-password attempting to set newPassword back to P1 (one of the last 5 historical passwords) with matching confirmPassword and a valid OTP.",
+        "Inspect the HTTP status code/response body.",
+        "Re-query the user's current password hash to confirm it still corresponds to P5, not P1."
+      ],
+      "expected_result": "The request is rejected because newPassword matches an entry in PasswordHistory (last 5 passwords); the user's active password remains P5.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-040",
+      "requirement_ids": ["REQ-008"],
+      "title": "Successful reset appends the previous password hash to PasswordHistory and stores a new BCrypt hash",
+      "priority": "critical",
+      "steps": [
+        "Ensure a test user has a known current password and record its current password hash.",
+        "Complete a forgot-password + OTP generation cycle for the user.",
+        "Send POST /api/auth/reset-password with a valid, complexity-passing, non-history-colliding newPassword (e.g. 'Abcdef1^') and matching confirmPassword.",
+        "Inspect the HTTP status code/response body (expect success).",
+        "Query the PasswordHistory table for the user and confirm a new row exists containing the OLD password hash recorded in step 1.",
+        "Query the user's record and confirm the current password hash has changed and is a valid BCrypt hash different from the old one."
+      ],
+      "expected_result": "The reset succeeds; PasswordHistory gains a new entry equal to the pre-reset password hash; the user's stored password hash is updated to a new BCrypt hash of the new password.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-041",
+      "requirement_ids": ["REQ-008"],
+      "title": "Successful reset invalidates all sessions for the user, including the requesting session, and clears its cookie",
+      "priority": "critical",
+      "steps": [
+        "Log in as a test user twice (e.g. from two different simulated clients/sessions) to obtain two active session_token cookies, session A and session B.",
+        "Using the session A cookie as the requesting session, complete a forgot-password + OTP cycle and send POST /api/auth/reset-password with a valid new password, including the session A cookie on the request.",
+        "Inspect the HTTP status code/response body and the Set-Cookie header for session_token (expect it cleared).",
+        "Query the Session table for both session A and session B and confirm both are now invalid/expired.",
+        "Attempt to use session B's token against an authenticated endpoint."
+      ],
+      "expected_result": "Reset succeeds; the response clears the requesting client's session_token cookie; both session A and session B are invalidated in the Session table, and session B can no longer authenticate.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-042",
+      "requirement_ids": ["REQ-008", "REQ-011"],
+      "title": "Successful password reset is audit-logged with event PASSWORD_RESET and status SUCCESS",
+      "priority": "medium",
+      "steps": [
+        "Complete a forgot-password + OTP cycle for a known user.",
+        "Note the current max AuditLog id/timestamp for this user as a baseline.",
+        "Send POST /api/auth/reset-password with a valid, complexity-passing, non-history-colliding new password.",
+        "Query the AuditLog table for entries for this user created after the baseline."
+      ],
+      "expected_result": "A new AuditLog row exists for the user with event PASSWORD_RESET and status SUCCESS.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-043",
+      "requirement_ids": ["REQ-008", "REQ-011"],
+      "title": "Failed password reset (e.g. complexity failure) is audit-logged with event PASSWORD_RESET and status FAILURE",
+      "priority": "medium",
+      "steps": [
+        "Complete a forgot-password + OTP cycle for a known user.",
+        "Note the current max AuditLog id/timestamp for this user as a baseline.",
+        "Send POST /api/auth/reset-password with a newPassword that fails IsPasswordComplex (e.g. 'alllowercase1').",
+        "Query the AuditLog table for entries for this user created after the baseline."
+      ],
+      "expected_result": "A new AuditLog row exists for the user with event PASSWORD_RESET and status FAILURE.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-044",
+      "requirement_ids": ["REQ-009"],
+      "title": "Reset-password accepts 'Abcdef1^' which is outside PasswordRules.IsValidPassword's allowed special-character set but inside PasswordService.IsPasswordComplex's set",
+      "priority": "high",
+      "steps": [
+        "Confirm as a precondition (by code inspection or a unit-level check) that '^' is NOT in PasswordRules.IsValidPassword's allowed special-character set (@$!%*?&) but IS in PasswordService.IsPasswordComplex's allowed set.",
+        "Complete a forgot-password + OTP generation cycle for a known test user.",
+        "Send POST /api/auth/reset-password with newPassword='Abcdef1^' and matching confirmPassword='Abcdef1^', using the valid OTP.",
+        "Inspect the HTTP status code/response body.",
+        "Query the user's record to confirm the password hash was updated."
+      ],
+      "expected_result": "The reset succeeds (HTTP 200 / success response) and the password is changed to 'Abcdef1^', demonstrating that the live-enforced rule is PasswordService.IsPasswordComplex and not PasswordRules.IsValidPassword (which would reject '^').",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-045",
+      "requirement_ids": ["REQ-009"],
+      "title": "Characterization test: PasswordRules.IsValidPassword and PasswordService.IsPasswordComplex diverge on the input 'Abcdef1^'",
+      "priority": "high",
+      "steps": [
+        "Directly invoke (via a unit test, test harness, or reflection-based call) Backend.Constants.PasswordRules.IsValidPassword('Abcdef1^') and record its boolean result.",
+        "Directly invoke Backend.Services.PasswordService.IsPasswordComplex('Abcdef1^') and record its boolean result.",
+        "Compare the two boolean results."
+      ],
+      "expected_result": "IsValidPassword('Abcdef1^') returns false (the '^' character is outside its allowed special-character set @$!%*?&) while IsPasswordComplex('Abcdef1^') returns true, proving the two functions diverge on this input. This test should be added to the regression suite so that a future refactor silently swapping the enforced check at /reset-password is caught.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-046",
+      "requirement_ids": ["REQ-009"],
+      "title": "No reachable AuthController endpoint invokes PasswordRules.IsValidPassword",
+      "priority": "medium",
+      "steps": [
+        "Review AuthController.cs (Login, Logout, SessionWarning, ForgotPassword, VerifyOtp, ResetPassword actions) for any call site referencing PasswordRules.IsValidPassword.",
+        "Cross-check by sending a reset-password request with a password that PASSES IsPasswordComplex but would FAIL IsValidPassword under its stricter/narrower special-character set (e.g. a password using '^', '_', or other char outside @$!%*?&), and confirm it is accepted end-to-end.",
+        "Confirm no HTTP 4xx validation error tied to IsValidPassword's rule is returned for such an input."
+      ],
+      "expected_result": "Static review confirms no reachable endpoint calls PasswordRules.IsValidPassword, and the runtime check confirms a password that fails only IsValidPassword's rule (but passes IsPasswordComplex) is still accepted by /reset-password, verifying IsValidPassword is dead code from the API's perspective.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-047",
+      "requirement_ids": ["REQ-010"],
+      "title": "Session cookie set on successful login has HttpOnly, Secure, and SameSite=Strict attributes",
+      "priority": "critical",
+      "steps": [
+        "Send POST /api/auth/login with valid credentials for a test user.",
+        "Inspect the raw Set-Cookie response header for the session_token cookie.",
+        "Parse the Set-Cookie header attributes."
+      ],
+      "expected_result": "The session_token Set-Cookie header includes HttpOnly, Secure, and SameSite=Strict attributes.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-048",
+      "requirement_ids": ["REQ-010"],
+      "title": "Default session duration is 30 minutes when RememberMe is not set",
+      "priority": "high",
+      "steps": [
+        "Send POST /api/auth/login with valid credentials and RememberMe omitted (or explicitly false) in the request body.",
+        "Inspect the Set-Cookie header's Expires/Max-Age attribute, and/or query the created Session record's ExpiresAt relative to CreatedAt."
+      ],
+      "expected_result": "The session/cookie expiry is exactly 30 minutes (DefaultSessionDurationMinutes) after issuance.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-049",
+      "requirement_ids": ["REQ-010"],
+      "title": "Session duration extends to 7 days when RememberMe is true",
+      "priority": "high",
+      "steps": [
+        "Send POST /api/auth/login with valid credentials and RememberMe=true in the request body.",
+        "Inspect the Set-Cookie header's Expires/Max-Age attribute, and/or query the created Session record's ExpiresAt relative to CreatedAt."
+      ],
+      "expected_result": "The session/cookie expiry is exactly 7 days (RememberMeSessionDurationDays) after issuance.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-050",
+      "requirement_ids": ["REQ-010"],
+      "title": "Session_token cookie is cleared on logout and on password reset regardless of original duration",
+      "priority": "medium",
+      "steps": [
+        "Log in with RememberMe=true to obtain a long-duration (7-day) session_token cookie.",
+        "Send POST /api/auth/logout with that cookie and inspect the Set-Cookie header for a cleared/expired cookie.",
+        "Separately, log in again with RememberMe=true, complete a forgot-password + OTP cycle, and send POST /api/auth/reset-password using that session's cookie.",
+        "Inspect the reset-password response's Set-Cookie header."
+      ],
+      "expected_result": "Both the logout response and the reset-password response clear (expire) the session_token cookie, regardless of the original 7-day duration.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-051",
+      "requirement_ids": ["REQ-011"],
+      "title": "Every login attempt outcome (success, failure, lockout-rejected) produces exactly one corresponding audit log entry",
+      "priority": "medium",
+      "steps": [
+        "Note the current max AuditLog id as a global baseline.",
+        "Perform one successful login for user A; query AuditLog entries created since baseline for user A and count LOGIN_SUCCESS rows.",
+        "Perform one failed login for user B; query AuditLog entries for user B and count LOGIN_FAILED rows.",
+        "Drive user C's account to lockout (5 failures) then perform one more login attempt; query AuditLog entries for user C and count ACCOUNT_LOCKED rows for that final attempt."
+      ],
+      "expected_result": "Each of the three scenarios (success, failure, lockout-rejected) produces exactly one audit log entry with the correct corresponding event name — no duplicates, no omissions.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    },
+    {
+      "id": "TC-FUNC-052",
+      "requirement_ids": ["REQ-012"],
+      "title": "Generated OTP codes are always exactly 6 numeric digits",
+      "priority": "low",
+      "steps": [
+        "Trigger POST /api/auth/forgot-password for a known user's email.",
+        "Read the generated OTP code from the OtpCode table (or application log).",
+        "Verify the code's length is exactly 6 characters and every character is a numeric digit (0-9).",
+        "Repeat the forgot-password call 10 times (for the same or different users) to sample multiple generated codes and verify the same length/format holds for each."
+      ],
+      "expected_result": "Every sampled generated OTP code is exactly 6 characters long and consists solely of numeric digits.",
+      "test_data_ref": null,
+      "automation_status": "pending"
+    }
+  ]
+}

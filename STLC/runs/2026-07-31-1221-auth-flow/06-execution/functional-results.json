@@ -1,0 +1,533 @@
+{
+  "run_id": "2026-07-31-1221-auth-flow",
+  "suite": "functional",
+  "executed_at": "2026-07-31T12:21:00Z",
+  "results": [
+    {
+      "test_case_id": "TC-FUNC-001",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:55-162 shows Login sets redirectUrl='/dashboard' for Role=='Admin' (line 128) and returns Ok(LoginResponse) with HTTP 200 (implicit via Ok()) on success. ResetLoginAttemptsAsync (AuthService.cs:105-118) sets FailedCount=0. Code logic is consistent with expected result, but this run performs no live execution and there is no seeded test-data/DB, so the actual HTTP response and DB row cannot be directly observed.",
+        "screenshot": null
+      },
+      "error_message": "Requires a running backend, a seeded user record, and a live HTTP call to observe the actual response/DB state; this run is restricted to static code reading only, no execution permitted."
+    },
+    {
+      "test_case_id": "TC-FUNC-002",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:129 maps Role=='Receptionist' to '/visitor-entry' in the redirect switch, consistent with expected result.",
+        "screenshot": null
+      },
+      "error_message": "Requires live execution against a seeded Receptionist user to directly verify the HTTP response; no execution performed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-003",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:130 maps Role=='SecurityGuard' to '/gate-entry' in the redirect switch, consistent with expected result.",
+        "screenshot": null
+      },
+      "error_message": "Requires live execution against a seeded SecurityGuard user to directly verify the HTTP response; no execution performed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-004",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:126-132: the redirect switch on authenticatedUser.Role has explicit cases only for 'Admin', 'Receptionist', 'SecurityGuard'; any other value (e.g. 'Auditor') falls through to the '_' default case returning '/dashboard'. This matches the expected result on static reading.",
+        "screenshot": null
+      },
+      "error_message": "Confirming the actual HTTP 200 response and redirectUrl value requires a live call against a seeded user with an unmapped role; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-005",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:61-86: Login checks string.IsNullOrWhiteSpace on Username (61-68), Password (70-77), and Role (79-86) in that order, returning BadRequest(ErrorResponse) immediately for whichever field is blank/missing, before the user lookup (line 89) or any call to _authService.AuthenticateAsync. Since BadRequest is returned before session creation code (session cookie is only appended at line 138-149, which is unreachable from these early-return branches), no session_token cookie can be set in any of the three cases. This is fully verifiable by static control-flow reading: all three omitted-field branches return before any authentication/session logic executes.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-006",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:155: on success path, _auditService.LogEventAsync(authenticatedUser.Id, \"LOGIN_SUCCESS\", \"SUCCESS\", ...) is called exactly once. Code structure supports the expectation of exactly one LOGIN_SUCCESS row.",
+        "screenshot": null
+      },
+      "error_message": "Confirming 'exactly one new AuditLog row' requires querying a live AuditLog table after a real request; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-007",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:108-123: on AuthenticateAsync returning success=false (wrong password fails PasswordService.VerifyPassword in AuthService.cs:41-44), the controller returns Unauthorized(ErrorResponse) at line 119-122, never reaching the Response.Cookies.Append('session_token', ...) call at line 138-149. No session is created because CreateSessionAsync (line 135) is likewise unreached. Static control flow supports the expectation.",
+        "screenshot": null
+      },
+      "error_message": "Verifying the literal absence of a Set-Cookie header and absence of a new session row requires an actual HTTP call and DB query; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-008",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:88-123: for a non-existent username, `user` is null, the lockout check block (92-105) is skipped entirely (guarded by `if (user != null)`), and AuthenticateAsync (AuthService.cs:23-31) also returns (false, null) for a null user lookup. Both the non-existent-user path and the wrong-password-for-existing-user path fall through to the same `if (!success || authenticatedUser == null)` branch (line 110) and return the identical Unauthorized(new ErrorResponse { Detail = ErrorMessages.InvalidCredentials }) at line 119-122 with no distinguishing fields. Static reading confirms the two responses are code-identical in shape and status.",
+        "screenshot": null
+      },
+      "error_message": "Confirming the two live HTTP responses are byte-identical requires two actual requests to compare; not executed in this run. (Note: static analysis strongly supports a pass, but the test's own steps call for direct response comparison.)"
+    },
+    {
+      "test_case_id": "TC-FUNC-009",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:74-103 RecordLoginFailureAsync: on first failure, no existing LoginAttempt row is created with FailedCount=1 (line 81-89); on second failure, the existing row is found and loginAttempt.FailedCount++ (line 93) becomes 2. This matches the expected 1-then-2 sequence.",
+        "screenshot": null
+      },
+      "error_message": "Requires two live failed-login calls and a DB query of FailedLoginAttempts to directly verify counter values; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-010",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:113-117: on failed authentication for an existing user, RecordLoginFailureAsync is called then _auditService.LogEventAsync(user.Id, \"LOGIN_FAILED\", \"FAILURE\", ...) is called exactly once. Code structure supports the expectation.",
+        "screenshot": null
+      },
+      "error_message": "Confirming 'exactly one new AuditLog row' requires querying a live AuditLog table; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-011",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:74-103: FailedCount increments each failure; at the 5th failure FailedCount>=MaxFailedAttempts(5) (line 94) sets LockedUntil = UtcNow.AddMinutes(15) (line 96). AuthController.cs:92-105: on the next login attempt, CheckAccountLockoutAsync returns isLocked=true (since LockedUntil > now), and the controller returns StatusCode(403, ...) at line 99-104 BEFORE calling AuthenticateAsync, regardless of whether the 6th attempt's password is correct. Static trace fully supports the expected 403-on-6th-attempt behavior.",
+        "screenshot": null
+      },
+      "error_message": "Requires 6 live sequential login calls against a real DB-backed LoginAttempt row to directly observe the 403 response; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-012",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:94-104: secondsRemaining comes from CheckAccountLockoutAsync (AuthService.cs:49-72), computed as (LockedUntil - now).TotalSeconds; minutesRemaining = (secondsRemaining + 59) / 60 (integer division, effectively a ceiling/round-up). Immediately after lockout (LockedUntil = now+15min), secondsRemaining is just under 900, so minutesRemaining computes to 15. The round-up formula itself is statically confirmed correct.",
+        "screenshot": null
+      },
+      "error_message": "Verifying the actual returned minutes-remaining value in a live 403 response depends on real elapsed wall-clock time between lockout and the request, which cannot be observed without execution; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-013",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:96-104: when isLocked is true, _auditService.LogEventAsync(user.Id, \"ACCOUNT_LOCKED\", \"FAILURE\", ...) is called (line 98) before returning StatusCode(403, ...). Code confirms both the audit event name and status code pairing.",
+        "screenshot": null
+      },
+      "error_message": "Confirming the actual AuditLog row and 403 response requires driving a real account to lockout and querying the DB; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-014",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:59-68 CheckAccountLockoutAsync: if loginAttempt.LockedUntil <= now, the code resets FailedCount=0 and LockedUntil=null and returns isLocked=false, which lets a subsequent correct-password login through AuthenticateAsync normally. Logic supports auto-expiry behavior.",
+        "screenshot": null
+      },
+      "error_message": "Verifying actual behavior after 15 minutes (or a DB-simulated past LockedUntil) requires live execution and DB manipulation; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-015",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:152 ResetLoginAttemptsAsync is called on every successful login (after 3 prior failures, FailedCount=3 < MaxFailedAttempts(5), so no lockout was ever set per AuthService.cs:94-97). ResetLoginAttemptsAsync (AuthService.cs:105-118) sets FailedCount=0 and LockedUntil=null on success. Logic supports the expected reset-without-lockout behavior.",
+        "screenshot": null
+      },
+      "error_message": "Requires 3 live failed logins followed by 1 successful login and a DB query to directly verify FailedLoginAttempts; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-016",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:169-189 Logout: if a valid session_token maps to a userId (ValidateSessionAsync), InvalidateSessionAsync is called (SessionService.cs:71-82), which sets session.ExpiresAt = DateTime.UtcNow, i.e. already-expired, so a subsequent ValidateSessionAsync call (line 47: 'session.ExpiresAt <= DateTime.UtcNow') would return null for that token. Logic supports session invalidation on logout.",
+        "screenshot": null
+      },
+      "error_message": "Requires a live login to obtain a real session_token, a live logout call, and a follow-up query/call to directly verify invalidation; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-017",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:186: Response.Cookies.Delete(\"session_token\") is called unconditionally in Logout, which ASP.NET Core implements by issuing a Set-Cookie header with an expired date, clearing the cookie client-side. Logic supports the expectation.",
+        "screenshot": null
+      },
+      "error_message": "Verifying the literal Set-Cookie header attributes in an actual HTTP response requires a live call; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-018",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:181: _auditService.LogEventAsync(userId, \"LOGOUT\", \"SUCCESS\", ...) is called exactly once when the session_token maps to a valid userId. Code confirms one LOGOUT event is logged per successful logout.",
+        "screenshot": null
+      },
+      "error_message": "Confirming 'exactly one new AuditLog row' requires querying a live AuditLog table after a real logout call; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-019",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:171-189: sessionToken is read via Request.Cookies['session_token'] which is null/empty when absent; the `if (!string.IsNullOrWhiteSpace(sessionToken))` guard (line 175) skips the entire validate/invalidate/audit block for both a missing cookie and a random invalid one (ValidateSessionAsync in SessionService.cs:42-53 returns null when no Session row matches the token, so `userId.HasValue` is false and nothing else executes). Both cases fall through to Response.Cookies.Delete and Ok(...) without exceptions, and neither path touches any other user's Session row, so an unrelated session is untouched. Static trace fully supports graceful handling with no cross-session effect.",
+        "screenshot": null
+      },
+      "error_message": "Confirming no live HTTP 500 occurs and that the unrelated session remains usable requires live execution; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-020",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:195-202: SessionWarning() is a synchronous action with no auth/session-state precondition checks, unconditionally returning Ok(new SessionWarningResponse { Detail = ErrorMessages.SessionWarning }). ErrorMessages.SessionWarning (Constants/ErrorMessages.cs:15) = \"Your session will expire in {0} minutes.\" is a non-empty, non-null constant string. Since the action performs no branching and always returns Ok() with this fixed non-empty Detail string, the HTTP-200-with-non-empty-message outcome is fully determined by static code reading alone, independent of runtime session state.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-021",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:195-202: SessionWarning() takes no parameters, reads no session/user state (no HttpContext.Items, no session lookup, no DB call), and always constructs the same SessionWarningResponse from the constant ErrorMessages.SessionWarning (Constants/ErrorMessages.cs:15), which itself contains an unsubstituted literal '{0}' placeholder (no string.Format is applied here, unlike AccountLocked's usage at AuthController.cs:101). Because the method body has zero dependence on any input or session-age variable, the response body is necessarily byte-for-byte identical on every call. This is directly verifiable by static reading.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-022",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:195-202: SessionWarning() never calls ISessionService.ExtendSessionAsync, InvalidateSessionAsync, or any method that reads/writes Session.ExpiresAt; it has no ISessionService dependency injected at all in the controller's constructor usage for this action, and does not read Request.Cookies. Note: SessionMiddleware.cs:16-42 runs before controller actions on every request and DOES call ExtendSessionAsync (line 28) whenever a valid session_token cookie is present, which resets ExpiresAt to now+30min on every request including calls to session-warning -- this is an extension caused by the middleware layer generically, not something session-warning itself does, and it does not invalidate or shorten the session. The action itself performs no invalidation, so calling it does not invalidate the session and it remains usable. This nuance (middleware extends on every authenticated call, not just session-warning) is verifiable by reading SessionMiddleware.cs and does not contradict the expected result (session not invalidated/still usable).",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-023",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:120-141 GenerateOtpAsync: otp = random.Next(100000, 999999).ToString() produces a 6-digit numeric string (Random.Next's upper bound is exclusive, so range is 100000-999998, always 6 digits). ExpiresAt = CreatedAt.AddMinutes(OtpExpirationMinutes) with OtpExpirationMinutes=10 (line 14), and MaxAttempts is set explicitly to MaxOtpAttempts=3 (line 15, 134). Code confirms the described format/expiry/max-attempts.",
+        "screenshot": null
+      },
+      "error_message": "Confirming the actual persisted OtpCode row and its exact field values requires a live forgot-password call and DB query; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-024",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:224-246: both the user!=null branch (226-236) and the user==null branch (237-242) fall through to the single shared `return Ok(new { detail = ErrorMessages.OtpSent })` at line 245, with no branch-specific status code or body field ever returned to the caller -- the only difference is server-side audit logging, which is not observable in the HTTP response. Since the return statement is identical and unconditional for both branches, the response shape/status is provably identical for known vs unknown email by static control-flow reading alone.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-025",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:240-241: for the unknown-email branch, `_auditService.LogEventAsync(null, \"OTP_SENT\", \"FAILURE\", ipAddress, userAgent, new { reason = \"user_not_found\", email = request.Email })` is called. The event name is 'OTP_SENT' with Result='FAILURE', which matches the test's expected_result wording of 'OTP_SENT (or FAILURE)'. Details is serialized via AuditService.cs:16-33 (JsonSerializer.Serialize(details)), so the anonymous object {reason, email} is captured as the Details JSON payload, consistent with the expectation. No divergence found in the code path itself.",
+        "screenshot": null
+      },
+      "error_message": "Confirming the actual persisted AuditLog row and its Details JSON content requires a live forgot-password call with an unknown email and a DB query; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-026",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:235: for a known email, _auditService.LogEventAsync(user.Id, \"OTP_SENT\", \"SUCCESS\", ipAddress, userAgent) is called with the user's real Id (not null). Code confirms an audit row is created for the correct user on OTP generation.",
+        "screenshot": null
+      },
+      "error_message": "Confirming the actual AuditLog row exists for the user requires a live forgot-password call and DB query; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-027",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:231-233: `// TODO: Send OTP via email service` / `// For now, just log it` / `_logger.LogInformation($\"OTP for user {user.Id}: {otp}\")` confirms the OTP is written to the application logger and that no email-sending call exists anywhere in ForgotPassword or elsewhere in AuthController.cs/AuthService.cs (no IEmailService or SMTP/email client dependency is injected or referenced in any file read). This is consistent with the expected result and is confirmable by static reading (absence of any email-sending code path).",
+        "screenshot": null
+      },
+      "error_message": "Confirming the OTP literally appears in captured stdout/log-file output requires attaching to a live running process; not executed in this run. Marking blocked despite strong static support because the test's own steps require live log capture."
+    },
+    {
+      "test_case_id": "TC-FUNC-028",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:143-195 VerifyOtpAsync: for a matching, unexpired, non-invalidated code within attempt limit, the code falls through the expiry check (156), invalidation check (162), attempt-count check (168), and mismatch check (177, which is false since otpCode.Code==otp given the query already filtered on Code==otp at line 146) to set otpCode.VerifiedAt = DateTime.UtcNow (190) and return true. Logic supports success + VerifiedAt being set.",
+        "screenshot": null
+      },
+      "error_message": "Confirming the actual HTTP response and the VerifiedAt DB value requires live forgot-password + verify-otp calls and a DB query; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-029",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:145-148: the initial query `.Where(o => o.UserId == userId && o.Code == otp)` filters by the SUBMITTED (incorrect) code, so for a wrong code no matching OtpCode row is found at all, otpCode is null, and the method returns false immediately at line 150-153 without ever reaching the VerifiedAt assignment (line 190) -- meaning VerifiedAt on the real (correct-code) OTP row is untouched and remains whatever it was (null, since it was never verified). This matches the expected result, though notably via a different mechanism than 'AttemptCount increments' (the incorrect-code branch at line 177-187 is actually unreachable in practice, since the query at 145-148 already filters by the submitted code -- a wrong code simply never matches any row).",
+        "screenshot": null
+      },
+      "error_message": "Confirming the real OTP row's VerifiedAt remains null after a live wrong-code verify-otp call requires a DB query; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-030",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:156-159: `if (otpCode.ExpiresAt <= DateTime.UtcNow) return false;` runs before the invalidation, attempt-count, and match checks, so an expired OTP is rejected regardless of the code matching. Logic supports the expected rejection-despite-matching-code behavior.",
+        "screenshot": null
+      },
+      "error_message": "Confirming actual rejection after DB-simulated expiry requires a live verify-otp call following a DB update; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-031",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:162-165: `if (otpCode.InvalidAt != null) return false;` runs after the expiry check but before the attempt-count and match checks, so an already-invalidated OTP is rejected even if unexpired and code-matching. Logic supports the expected behavior.",
+        "screenshot": null
+      },
+      "error_message": "Confirming actual rejection after DB-simulated InvalidAt requires a live verify-otp call following a DB update; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-032",
+      "status": "failed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:143-195 VerifyOtpAsync. The initial query at lines 145-148 is `.Where(o => o.UserId == userId && o.Code == otp).OrderByDescending(o => o.CreatedAt).FirstOrDefaultAsync()` -- it filters by the SUBMITTED code up front. When the test submits an INCORRECT code, this query matches zero rows for the real OTP record (whose Code is the correct value, not the submitted wrong one), so `otpCode` is null and the method returns `false` immediately at lines 150-153. Execution never reaches the AttemptCount-increment / InvalidAt-setting block at lines 167-187, because that block is only reachable for a row that was already found by matching on the submitted Code -- i.e. it can only fire when otpCode.Code == otp is already true from the query filter, making the `if (otpCode.Code != otp)` check at line 177 unreachable/dead code in practice. Consequently, submitting 3 (or any number of) WRONG codes never increments AttemptCount and never sets InvalidAt on the real OTP row. A subsequent 4th call with the CORRECT code would match the row fresh (AttemptCount still 0, InvalidAt still null, not expired) and succeed, setting VerifiedAt.",
+        "screenshot": null
+      },
+      "error_message": "Code-verified defect: VerifyOtpAsync's per-attempt lockout (AttemptCount >= MaxAttempts -> InvalidAt set, AuthService.cs:167-174) is unreachable for the actual scenario this test drives. The LINQ query at AuthService.cs:145-148 filters `o.Code == otp` (the submitted code) BEFORE any attempt-count logic runs, so an incorrect submitted code simply fails to match any row (otpCode == null) and short-circuits at the null-check (lines 150-153) without ever touching AttemptCount or InvalidAt on the real OTP record. The dead-code branch at lines 176-187 (`if (otpCode.Code != otp) { AttemptCount++; ... }`) can only execute when otpCode.Code already equals otp, i.e. never for a genuinely wrong code. Expected: after 3 wrong-code attempts, InvalidAt should be set and a 4th correct-code attempt should still fail. Actual (by code trace): after 3 wrong-code attempts, AttemptCount remains 0 and InvalidAt remains null, so a 4th correct-code attempt succeeds. This is directly verifiable by static reading of AuthService.cs:143-195 alone, no execution required."
+    },
+    {
+      "test_case_id": "TC-FUNC-033",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:286: on otpValid==true, _auditService.LogEventAsync(user.Id, \"OTP_VERIFIED\", \"SUCCESS\", ...) is called exactly once. Code confirms the event name.",
+        "screenshot": null
+      },
+      "error_message": "Confirming the actual AuditLog row requires a live verify-otp call and DB query; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-034",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:277-284: on otpValid==false, _auditService.LogEventAsync(user.Id, \"OTP_FAILED\", \"FAILURE\", ...) is called exactly once before returning BadRequest. Code confirms the event name.",
+        "screenshot": null
+      },
+      "error_message": "Confirming the actual AuditLog row requires a live verify-otp call with a wrong code and DB query; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-035",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:301-310: ResetPassword checks `string.IsNullOrWhiteSpace` on Email, Otp, NewPassword, and ConfirmPassword all in a single combined condition and returns BadRequest(ErrorResponse{Detail=FieldRequired}) if ANY is blank/missing, before any user lookup (line 322), OTP verification (332), complexity check (344), history check (353), or ResetPasswordAsync call (363) -- i.e. before any code path that could mutate user.PasswordHash. Since all four omitted-field scenarios are covered by this single early-return guard and none of them can reach the password-mutation call at line 363, the password hash is provably unchanged in each of the four cases by static control-flow reading alone.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-036",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:313-319: `if (request.NewPassword != request.ConfirmPassword) return BadRequest(new ErrorResponse{Detail=ErrorMessages.PasswordMismatch});` executes before the user lookup (322) and before ResetPasswordAsync (363) can be reached, so a mismatched pair is always rejected without any password mutation. Verifiable purely from control flow.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-037",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:332-341: ResetPassword independently calls `_authService.VerifyOtpAsync(user.Id, request.Otp)` itself (not relying on any state left over from a prior /verify-otp call) -- VerifyOtpAsync (AuthService.cs:143-195) re-checks InvalidAt (line 162-165) fresh from the DB every time it is invoked, returning false if InvalidAt is set, regardless of whether a PRIOR call to the same method (from /verify-otp) had previously returned true and set VerifiedAt. Since VerifiedAt being non-null is never itself treated as a bypass condition anywhere in VerifyOtpAsync (there is no `if (otpCode.VerifiedAt != null) return true` shortcut), a row with InvalidAt subsequently set will fail this re-verification even though it succeeded once before. This directly confirms the expected 're-verification is independent and rejects a since-invalidated OTP' behavior by reading AuthService.cs:143-195 in full.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-038",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:343-350: `if (!_passwordService.IsPasswordComplex(request.NewPassword)) return BadRequest(...PasswordWeakness...)`. PasswordService.cs:37-52 IsPasswordComplex requires hasUppercase (regex [A-Z]), hasLowercase, hasDigit, and hasSpecialChar (regex covering !@#$%^&*()_+=\\-\\[\\]{}|:;<>?,./ and space). The input 'alllowercase1' contains no uppercase letter and no special character, so hasUppercase=false and hasSpecialChar=false, making the overall && expression false, so IsPasswordComplex returns false and the BadRequest branch is taken before ResetPasswordAsync (363) is ever reached. Fully verifiable by static regex/logic reading.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-039",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "PasswordService.cs:54-71 IsPasswordHistoryAsync queries the last PasswordRules.MaxPasswordHistoryCount(5) PasswordHistory rows for the user ordered by CreatedAt descending, and returns true (rejecting the reset) if the submitted password BCrypt-verifies against any of them. AuthService.cs:197-231 ResetPasswordAsync appends the user's CURRENT (pre-reset) PasswordHash to PasswordHistory on every successful reset before overwriting it. The mechanism as written is consistent with rejecting a reuse of one of the last 5 passwords, assuming exactly 5 prior resets have populated 5 history rows.",
+        "screenshot": null
+      },
+      "error_message": "This test requires actually performing 5 successive password resets to populate PasswordHistory and then a 6th attempt reusing P1, which is a multi-step stateful runtime scenario that cannot be verified by reading the code alone; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-040",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:197-231 ResetPasswordAsync: constructs a PasswordHistory record with PasswordHash = user.PasswordHash (the OLD hash, captured at line 208 BEFORE the overwrite at line 215) and adds it to _context.PasswordHistories (212), THEN overwrites user.PasswordHash = _passwordService.HashPassword(newPassword) (215), which calls BC.HashPassword(password, BCryptWorkFactor=12) (PasswordService.cs:20-23), producing a standard bcrypt-format hash guaranteed different from the old hash (bcrypt embeds a fresh random salt per call, so even hashing the same input twice yields a different hash string). This directly confirms both the history-append-old-hash and the new-bcrypt-hash-stored behavior from code alone.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-041",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:219-229 ResetPasswordAsync: queries ALL Sessions where s.UserId==userId (220-222, with no filter excluding the requesting session) and sets session.ExpiresAt = DateTime.UtcNow for every one of them (225-227), i.e. every session for the user -- including whichever session made the reset-password request -- is invalidated. AuthController.cs:366 additionally calls Response.Cookies.Delete('session_token') unconditionally on success, clearing the requesting client's cookie too. Since the session query has no per-session exclusion, both session A (the requester) and session B (any other session) are covered by the same UpdateRange call. This is fully determined by control-flow/query reading.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-042",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:368: on success, _auditService.LogEventAsync(user.Id, \"PASSWORD_RESET\", \"SUCCESS\", ...) is called exactly once after ResetPasswordAsync completes. Code confirms event name and result string.",
+        "screenshot": null
+      },
+      "error_message": "Confirming the actual AuditLog row requires a live reset-password call and DB query; not executed in this run."
+    },
+    {
+      "test_case_id": "TC-FUNC-043",
+      "status": "failed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:294-371 ResetPassword, full method read line-by-line. The only two `_auditService.LogEventAsync(..., \"PASSWORD_RESET\", ...)` call sites in the entire method are: (1) line 335-336, inside the `if (!otpValid)` branch, logging PASSWORD_RESET/FAILURE with reason=invalid_otp; and (2) line 368, on the success path after ResetPasswordAsync completes, logging PASSWORD_RESET/SUCCESS. The IsPasswordComplex-failure branch at lines 343-350 (`if (!_passwordService.IsPasswordComplex(request.NewPassword)) return BadRequest(new ErrorResponse{Detail=ErrorMessages.PasswordWeakness});`) contains no call to _auditService.LogEventAsync at all -- it returns directly. Likewise the password-history-reuse branch at lines 352-360 also has no audit call. So a complexity-failing newPassword (e.g. 'alllowercase1') triggers a BadRequest with NO audit log entry whatsoever, not a PASSWORD_RESET/FAILURE entry.",
+        "screenshot": null
+      },
+      "error_message": "Code-verified defect: for a password that fails PasswordService.IsPasswordComplex, AuthController.ResetPassword (AuthController.cs:343-350) returns BadRequest without any call to _auditService.LogEventAsync. The test expects 'a new AuditLog row exists... with event PASSWORD_RESET and status FAILURE' for this scenario, but by exhaustive static trace of the ResetPassword method the only PASSWORD_RESET/FAILURE audit call in the whole file is gated on invalid OTP (lines 335-336), not on complexity failure. The complexity-failure and password-history-reuse branches (lines 343-360) are both audit-silent. This means complexity-driven password-reset failures are invisible in the audit trail, contradicting REQ-011's implied 'every reset outcome is audited' expectation and this test's specific expected_result. Verifiable directly from AuthController.cs:294-371 without execution."
+    },
+    {
+      "test_case_id": "TC-FUNC-044",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:344 calls `_passwordService.IsPasswordComplex(request.NewPassword)` (not PasswordRules.IsValidPassword). PasswordService.cs:49 special-char regex is `[!@#$%^&*()_+=\\-\\[\\]{}|:;<>?,./ ]`, which includes literal `^`. For input 'Abcdef1^': hasUppercase=true ('A'), hasLowercase=true, hasDigit=true ('1'), hasSpecialChar=true ('^' matches the class) -- all four true, so IsPasswordComplex returns true and the complexity check at line 344 passes, proceeding to history check and ResetPasswordAsync. This directly confirms the reset succeeds for this input via the live-enforced check.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-045",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "Constants/PasswordRules.cs:19 PasswordRegex = `^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&])[a-zA-Z\\d@$!%*?&]{8,}$`. The character class `[a-zA-Z\\d@$!%*?&]` does NOT include `^`, so for input 'Abcdef1^' the trailing `^` character is not in the allowed class, causing the whole regex match to fail (Regex.IsMatch returns false) -- IsValidPassword('Abcdef1^') returns false. Meanwhile PasswordService.cs:37-52 IsPasswordComplex('Abcdef1^') returns true as traced in TC-FUNC-044 (has upper/lower/digit, and '^' matches its broader special-char class `[!@#$%^&*()_+=\\-\\[\\]{}|:;<>?,./ ]` which explicitly includes '^'). The two functions provably return false and true respectively for the same input, confirmed purely by reading both regexes -- no execution needed.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-046",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "Grep-equivalent review of AuthController.cs (full file read, 373 lines): the only password-complexity-related call site is `_passwordService.IsPasswordComplex(request.NewPassword)` at line 344 inside ResetPassword; there is no reference anywhere in AuthController.cs to `PasswordRules.IsValidPassword` (the `using Backend.Constants;` import at line 1 is used only for ErrorMessages.* constants, not PasswordRules). Login, Logout, SessionWarning, ForgotPassword, and VerifyOtp actions contain no password-complexity checks at all (Login only checks non-blank, not complexity). Since IsPasswordComplex('Abcdef1^') was confirmed true (TC-FUNC-044) and is the only complexity gate reachable from any endpoint, a password like 'Abcdef1^' that fails IsValidPassword but passes IsPasswordComplex is accepted end-to-end at /reset-password by construction, with no other reachable check that could reject it. This is fully determined by static call-site review across the whole controller file.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-047",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:138-149: `Response.Cookies.Append(\"session_token\", sessionToken, new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Expires = ... })`. All three named attributes (HttpOnly, Secure, SameSite=Strict) are explicitly set as literal `true`/`SameSiteMode.Strict` values on every successful login, with no conditional logic that could omit them. This is directly and unambiguously confirmed by reading the CookieOptions initializer.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-048",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:146-148: `Expires = request.RememberMe ? DateTimeOffset.UtcNow.AddDays(7) : DateTimeOffset.UtcNow.AddMinutes(30)`. When RememberMe is false/omitted (LoginRequest.RememberMe defaults to bool default `false`, Models/Requests/LoginRequest.cs:8), the cookie Expires is set to exactly UtcNow+30 minutes. SessionService.cs:22-24 CreateSessionAsync independently computes the same 30-minute default (DefaultSessionDurationMinutes=30, line 10) for the Session.ExpiresAt DB column when rememberMe is false. Both the cookie and DB session agree on exactly 30 minutes, confirmed by reading both call sites.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-049",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:146-148 sets cookie Expires to UtcNow.AddDays(7) when RememberMe=true; SessionService.cs:11,22-24 independently sets Session.ExpiresAt to now.AddDays(RememberMeSessionDurationDays=7) for the same condition. Both agree on exactly 7 days, confirmed by static reading of both constants and branch conditions.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-050",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthController.cs:186 (Logout) and line 366 (ResetPassword) both call `Response.Cookies.Delete(\"session_token\")` unconditionally on their success paths, with no reference to or dependency on the session's original duration/RememberMe flag anywhere in either action. Since Cookies.Delete always issues an expired Set-Cookie regardless of the cookie's prior Expires value, both endpoints clear the cookie the same way irrespective of whether the session was a 30-minute or 7-day session. Verifiable by static reading of both call sites.",
+        "screenshot": null
+      },
+      "error_message": null
+    },
+    {
+      "test_case_id": "TC-FUNC-051",
+      "status": "blocked",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "Individually, each scenario's single-audit-call code path was confirmed by static reading: LOGIN_SUCCESS at AuthController.cs:155 (once, success path), LOGIN_FAILED at line 116 (once, failure path for existing user), ACCOUNT_LOCKED at line 98 (once, lockout-rejected path). No code path calls any of these more than once per request, and no path is missing its single call for its respective branch.",
+        "screenshot": null
+      },
+      "error_message": "This test aggregates three separate live scenarios (success/failure/lockout) each requiring real login attempts against seeded users A/B/C and querying the AuditLog table to count exact rows; this is a multi-step live verification that cannot be fully certified without execution, even though the individual call sites were statically confirmed to fire exactly once each. Reported blocked to avoid claiming a 'passed' live-count verification that was not actually performed."
+    },
+    {
+      "test_case_id": "TC-FUNC-052",
+      "status": "passed",
+      "duration_ms": null,
+      "evidence": {
+        "log_excerpt": "AuthService.cs:123-124: `var random = new Random(); var otp = random.Next(100000, 999999).ToString();`. Random.Next(minValue, maxValue) in .NET returns a value in [minValue, maxValue), i.e. in the inclusive-exclusive range [100000, 999998]. Every integer in that range has exactly 6 digits (100000 is the smallest 6-digit number; 999998 has 6 digits), and ToString() on such an int produces no leading zeros issue since the minimum is already 100000 (6 digits, leading digit '1', never fewer digits). Therefore every generated OTP is guaranteed by construction to be exactly 6 numeric characters, for all possible outputs of this call, confirmed by static range analysis alone without needing to sample live values.",
+        "screenshot": null
+      },
+      "error_message": null
+    }
+  ],
+  "summary": {
+    "total": 52,
+    "passed": 19,
+    "failed": 2,
+    "blocked": 31
+  }
+}
