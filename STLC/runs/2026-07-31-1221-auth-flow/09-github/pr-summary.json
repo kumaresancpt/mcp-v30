@@ -1,0 +1,11 @@
+{
+  "run_id": "2026-07-31-1221-auth-flow",
+  "branch": "stlc-auth-flow-qa-2026-07-31",
+  "commit_shas": ["baa9390eb08988fac619665ded7a7e691f9f335f"],
+  "pr_url": null,
+  "pr_number": null,
+  "draft": false,
+  "labels": [],
+  "status": "branch_pushed_pr_not_created",
+  "note": "Branch created off origin/STLC (as 'stlc-auth-flow-qa-2026-07-31' — a hyphen was used instead of the conventional 'stlc/auth-flow-qa-2026-07-31' slash-prefixed form because a branch literally named 'STLC' already exists on origin and this filesystem is case-insensitive, so 'refs/heads/stlc/...' collides with the existing 'refs/heads/STLC' ref path). Commit and push to origin succeeded. The PR itself was NOT opened: the `gh` CLI is not installed in this execution environment (confirmed via `gh --version`, `Get-Command gh`, `where.exe gh`, and common install-path checks), and no GITHUB_TOKEN/GH_TOKEN or stored gh auth config was available as a fallback to call the GitHub API directly. A human (or an environment with `gh` installed/authenticated) must run the PR-creation step manually; see pr-body draft for the description text to use."
+}
